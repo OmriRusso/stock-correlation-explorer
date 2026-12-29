@@ -10,3 +10,7 @@ __pycache__/
 # macOS and PyCharm files
 .DS_Store
 .idea/
+
+# AI helper folders that Streamlit creates when the app runs
+.agents/
+.claude/

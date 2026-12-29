@@ -1,13 +1,15 @@
 """The Streamlit page. It only handles input and display: data.py and
 calculations.py do the work. Run it with: streamlit run app.py"""
 
+from pathlib import Path
+
 import altair as alt
 import streamlit as st
 
 import calculations as calc
 import data
 
-DEFAULT_TICKERS = "TSM, ASML, NVDA, MU, AMAT, KO, GLD"
+DEFAULT_TICKERS = ["TSM", "ASML", "NVDA", "MU", "AMAT", "KO", "GLD"]
 # About six months, counted in rows of the changes table.
 ROLLING_WINDOW = {"Weekly": 26, "Daily": 126}
 
@@ -18,9 +20,67 @@ def load_prices(tickers, years):
     return data.download_prices(tickers, years)
 
 
+def add_ticker_box(text=""):
+    """Add one ticker box. Each box has its own number, so removing one box
+    does not mix up the text in the others."""
+    number = st.session_state.next_box
+    st.session_state.next_box += 1
+    st.session_state.boxes.append(number)
+    st.session_state[f"ticker_{number}"] = text
+
+
+def remove_ticker_box(number):
+    st.session_state.boxes.remove(number)
+
+
+def show_ticker_boxes():
+    """Draw one small box per ticker and return the tickers typed into them."""
+    # session_state is Streamlit's memory: the script reruns on every click.
+    if "boxes" not in st.session_state:
+        st.session_state.boxes = []
+        st.session_state.next_box = 0
+        for ticker in DEFAULT_TICKERS:
+            add_ticker_box(ticker)
+
+    typed = []
+    # A horizontal container moves boxes to a new line when the row is full.
+    with st.container(horizontal=True, gap="small", key="tickers"):
+        for number in st.session_state.boxes:
+            with st.container(horizontal=True, gap=None, width=132):
+                typed.append(
+                    st.text_input(
+                        "Ticker",
+                        key=f"ticker_{number}",
+                        placeholder="Ticker",
+                        label_visibility="collapsed",
+                        width=105,
+                    )
+                )
+                st.button(
+                    "",
+                    icon=":material/close:",
+                    key=f"remove_{number}",
+                    help="Remove this ticker",
+                    type="tertiary",
+                    on_click=remove_ticker_box,
+                    args=(number,),
+                )
+        st.button("Add ticker", icon=":material/add:", on_click=add_ticker_box)
+    return data.parse_tickers(" ".join(typed))
+
+
+def show_pairs(pairs):
+    """Show each pair as a small card with its correlation."""
+    for column, pair in zip(st.columns(3), pairs.to_dict("records")):
+        name = f"{pair['Stock 1']} and {pair['Stock 2']}"
+        column.metric(name, f"{pair['Correlation']:.2f}", border=True)
+
+
 def draw_heatmap(correlations):
-    """Red = move together, blue = move in opposite directions, grey = unrelated."""
+    """Orange = move together, blue = opposite directions, dark grey = unrelated."""
     order = list(correlations.columns)
+    # Shrink the text on narrow screens so it always fits inside its square.
+    text_size = alt.expr(f"min(14, 0.36 * width / {len(order)})")
     # Altair needs one row per cell, not a square table.
     cells = (
         correlations.rename_axis(index="Stock 1", columns=None)
@@ -28,24 +88,37 @@ def draw_heatmap(correlations):
         .melt(id_vars="Stock 1", var_name="Stock 2", value_name="Correlation")
     )
     base = alt.Chart(cells).encode(
-        x=alt.X("Stock 2:N", sort=order, title=None, axis=alt.Axis(labelAngle=0)),
-        y=alt.Y("Stock 1:N", sort=order, title=None),
+        x=alt.X(
+            "Stock 2:N",
+            sort=order,
+            title=None,
+            # Show every ticker, centred under its column.
+            axis=alt.Axis(
+                labelAngle=0, labelOverlap=False, labelFlush=False, labelFontSize=text_size
+            ),
+        ),
+        y=alt.Y("Stock 1:N", sort=order, title=None, axis=alt.Axis(labelFlush=False)),
         tooltip=["Stock 1", "Stock 2", alt.Tooltip("Correlation", format=".2f")],
     )
-    squares = base.mark_rect(stroke="white", strokeWidth=2).encode(
+    squares = base.mark_rect(stroke="black", strokeWidth=3, cornerRadius=6).encode(
         color=alt.Color(
             "Correlation:Q",
             # Fixed from -1 to 1, so colours mean the same thing on every run.
-            scale=alt.Scale(domain=[-1, 0, 1], range=["#1f5fbf", "#efefef", "#c93434"]),
+            scale=alt.Scale(
+                domain=[-1, 0, 1],
+                range=["#3987e5", "#2a2a2e", "#f0653a"],
+                interpolate="rgb",
+            ),
+            legend=alt.Legend(orient="bottom", title=None),
         )
     )
-    numbers = base.mark_text(fontSize=14).encode(
+    numbers = base.mark_text(fontSize=text_size).encode(
         text=alt.Text("Correlation:Q", format=".2f"),
         color=alt.condition(
-            "abs(datum.Correlation) > 0.85", alt.value("white"), alt.value("black")
+            "abs(datum.Correlation) > 0.85", alt.value("black"), alt.value("white")
         ),
     )
-    return (squares + numbers).properties(height=80 + 45 * len(order))
+    return (squares + numbers).properties(height=120 + 45 * len(order))
 
 
 def draw_rolling(rolling, label):
@@ -53,7 +126,7 @@ def draw_rolling(rolling, label):
     points = rolling.rename("Correlation").rename_axis("Date").reset_index()
     line = (
         alt.Chart(points)
-        .mark_line(strokeWidth=2, color="#2a78d6")
+        .mark_line(strokeWidth=2, color="#9be15d")
         .encode(
             x=alt.X("Date:T", title=None),
             y=alt.Y("Correlation:Q", scale=alt.Scale(domain=[-1, 1]), title=label),
@@ -65,29 +138,31 @@ def draw_rolling(rolling, label):
 
 
 st.set_page_config(page_title="Stock Correlation Explorer", layout="wide")
-st.title("Stock Correlation Explorer")
-st.write(
-    "If I own several stocks, am I really spreading my risk, "
-    "or making the same bet several times?"
-)
-st.caption(
-    "This page describes past prices only. It does not predict prices or "
-    "recommend buying or selling."
-)
+st.html(Path(__file__).parent / "style.css")
 
-# --- Inputs. A form waits for the button, so typing does not trigger downloads. ---
-with st.sidebar.form("inputs"):
-    ticker_text = st.text_input("Tickers, separated by commas", DEFAULT_TICKERS)
-    years = st.selectbox("Years of history", [2, 3, 5, 10], index=2)
-    frequency = st.radio(
-        "Price changes",
-        ["Weekly", "Daily"],
-        help="Weekly is safer when stocks trade in different countries, because "
-        "those markets close at different times of day.",
+with st.container(key="hero"):
+    st.title("Stock Correlation Explorer", anchor=False)
+    st.write(
+        "If I own several stocks, am I really spreading my risk, "
+        "or making the same bet several times?"
     )
-    st.form_submit_button("Update")
 
-tickers = data.parse_tickers(ticker_text)
+# --- Inputs. The page updates as soon as one of them changes. ---
+with st.container(border=True, key="controls"):
+    tickers = show_ticker_boxes()
+    with st.container(horizontal=True, gap="large"):
+        years = st.segmented_control(
+            "Years of history", [2, 3, 5, 10], default=5, required=True
+        )
+        frequency = st.segmented_control(
+            "Price changes",
+            ["Weekly", "Daily"],
+            default="Weekly",
+            required=True,
+            help="Weekly is safer when stocks trade in different countries, because "
+            "those markets close at different times of day.",
+        )
+
 if len(tickers) < 2:
     st.error("Enter at least two different tickers.")
     st.stop()
@@ -149,14 +224,10 @@ st.write("1 means they move together, 0 means no clear link, -1 means opposite d
 st.altair_chart(draw_heatmap(correlations), width="stretch")
 
 pairs = calc.rank_pairs(correlations)
-number_format = {"Correlation": st.column_config.NumberColumn(format="%.2f")}
-left, right = st.columns(2)
-left.subheader("Most similar pairs")
-left.dataframe(pairs.head(3), hide_index=True, column_config=number_format)
-right.subheader("Least similar pairs")
-right.dataframe(
-    pairs.tail(3).iloc[::-1], hide_index=True, column_config=number_format
-)
+st.subheader("Most similar pairs")
+show_pairs(pairs.head(3))
+st.subheader("Least similar pairs")
+show_pairs(pairs.tail(3).iloc[::-1])
 
 st.header("One pair over time")
 names = list(changes.columns)
@@ -169,4 +240,10 @@ st.altair_chart(draw_rolling(rolling, f"{first} and {second}"), width="stretch")
 st.caption(
     f"Each point uses the {window} {frequency.lower()} changes up to that date "
     "(about six months)."
+)
+
+st.divider()
+st.caption(
+    "This page describes past prices only. It does not predict prices or "
+    "recommend buying or selling."
 )

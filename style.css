@@ -1,0 +1,52 @@
+/* Small touches that config.toml cannot do.
+   A container made with key="hero" in app.py gets the class "st-key-hero". */
+
+.stMainBlockContainer {
+  max-width: 1080px;
+  padding-top: 4rem;
+}
+
+/* Soft green glow at the top of the page */
+.stApp {
+  background: radial-gradient(ellipse 70% 420px at top, rgba(155, 225, 93, 0.18), transparent), #000000;
+}
+.stAppHeader {
+  background: transparent;
+}
+
+/* Opening section: large, centred title */
+.st-key-hero {
+  padding: 2.5rem 0 2rem;
+}
+.st-key-hero h1,
+.st-key-hero p {
+  text-align: center;
+}
+.st-key-hero h1 {
+  font-size: clamp(2.4rem, 7vw, 4.5rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+.st-key-hero p {
+  font-size: 1.25rem;
+  color: #a1a1a6;
+}
+
+h2 {
+  letter-spacing: -0.025em;
+  margin-top: 2.5rem;
+}
+
+/* The control panel around the tickers and settings */
+.st-key-controls {
+  background: #0d0d0f;
+  border-radius: 20px;
+}
+
+/* Tickers are always shown in capitals, like on a stock exchange */
+.st-key-tickers input {
+  text-transform: uppercase;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}

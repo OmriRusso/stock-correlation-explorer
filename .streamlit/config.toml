@@ -1,0 +1,15 @@
+# Colours, font and corner shape. Streamlit applies these to the whole page.
+[theme]
+base = "dark"
+primaryColor = "#9be15d"
+backgroundColor = "#000000"
+secondaryBackgroundColor = "#161618"
+textColor = "#f5f5f7"
+borderColor = "#2c2c2e"
+showWidgetBorder = true
+baseRadius = "large"
+font = "-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif"
+
+# Hide developer buttons such as "Deploy".
+[client]
+toolbarMode = "minimal"
