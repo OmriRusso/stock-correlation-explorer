@@ -1,0 +1,11 @@
+# The page
+streamlit==1.69.0
+# Yahoo Finance prices
+yfinance==1.9.0
+# Tables and maths
+pandas==3.1.2
+numpy==2.6.0
+# Grouping similar stocks (step 5)
+scipy==1.18.1
+# Tests
+pytest==9.2.0
